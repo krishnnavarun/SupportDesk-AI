@@ -1,0 +1,47 @@
+/**
+ * Express application factory (`createApp`).
+ *
+ * Keeping `app.js` separate from `server.js` (which opens ports and DB connections)
+ * lets our Vitest + Supertest tests import `createApp()` directly without starting
+ * a live TCP server.
+ */
+
+import cookieParser from "cookie-parser";
+import cors from "cors";
+import express from "express";
+import helmet from "helmet";
+import { env } from "./config/env.js";
+import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
+import { requestContext } from "./middleware/requestContext.js";
+import healthRoutes from "./routes/health.routes.js";
+
+export function createApp() {
+  const app = express();
+
+  // 1. Security headers (X-Content-Type-Options, X-Frame-Options, etc.).
+  app.use(helmet());
+
+  // 2. CORS: allow the React app (with httpOnly cookies) and configured origins.
+  app.use(
+    cors({
+      origin: env.allowedOriginsList,
+      credentials: true,
+    })
+  );
+
+  // 3. Parse JSON bodies and cookies before routes run.
+  app.use(express.json({ limit: "1mb" }));
+  app.use(cookieParser());
+
+  // 4. Attach per-request correlation ID and JSON request timing logs.
+  app.use(requestContext);
+
+  // 5. Register routes (more routers added in Phases 2, 4, 5, 7, 8).
+  app.use(healthRoutes);
+
+  // 6. 404 + global error handler must come LAST.
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+
+  return app;
+}

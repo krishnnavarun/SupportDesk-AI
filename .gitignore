@@ -1,0 +1,24 @@
+# Node / JavaScript
+node_modules/
+npm-debug.log*
+coverage/
+.eslintcache
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# Uploads & generated local data
+server/uploads/
+uploads/
+
+# Frontend build & Vite
+client/dist/
+.vite/
+
+# OS / Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

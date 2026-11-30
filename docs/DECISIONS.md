@@ -1,0 +1,27 @@
+# Design Decisions & Trade-offs
+
+This document records engineering choices made while building **SupportDesk AI** (JavaScript MERN edition).
+
+---
+
+## Phase 1: Foundation & Infrastructure
+
+### 1. Node.js + Express (JavaScript ES Modules)
+- **Choice**: Express with modern ES Modules (`"type": "module"`), validated by **Zod**.
+- **Why**: Keeps backend, frontend (`React`), and widget (`widget.js`) in one language (JavaScript), making the architecture easy to learn, trace, and explain end-to-end while still supporting LangChain.js, BullMQ, SSE, and WebSockets cleanly.
+
+### 2. Pure MongoDB (`mongoose` + Atlas Vector Search)
+- **Choice**: Store both application data (`users`, `workspaces`, `documents`, `tickets`) and vector `chunks` in MongoDB using Atlas Vector Search (MongoDB Atlas M0 free tier during dev/deploy, with Docker added in Phase 10).
+- **Why**: Single-database MERN architecture eliminates sync bugs between a relational/document DB and a separate vector DB when documents are deleted or reindexed, and `$vectorSearch` supports native `workspace_id` pre-filtering.
+
+### 3. Zod for Startup Environment & Request Validation
+- **Choice**: Validate `process.env` at startup with `zod` (`src/config/env.js`).
+- **Why**: Fails fast if an environment variable has the wrong type (e.g., non-numeric `PORT` or `EMBEDDING_DIMENSIONS`) instead of causing subtle bugs later.
+
+### 4. Separate `app.js` and `server.js`
+- **Choice**: `createApp()` builds the Express app without binding a port or connecting to MongoDB/Redis; `server.js` starts connections and listens.
+- **Why**: Automated tests (`Vitest + Supertest`) can import `createApp()` directly and run in milliseconds without opening TCP ports or needing live DB containers.
+
+### 5. Separate `/health` and `/ready` Endpoints
+- **Choice**: `/health` (liveness: process is running) vs `/ready` (readiness: pings MongoDB and Redis).
+- **Why**: Prevents Docker or cloud platforms from restarting the server during a brief DB blip, while still blocking traffic until dependencies are reachable.
