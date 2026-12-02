@@ -30,3 +30,20 @@ Think of Express as an **assembly line** of middleware functions:
 ### 5. MongoDB Atlas Vector Search Pre-Filter (`config/db.js`)
 - In `ensureVectorIndex()`, we create `chunks_vector_index` on `chunks.embedding` with `workspace_id` marked as `"type": "filter"`.
 - Later in Phase 5, when a student from College A asks a question, MongoDB filters down to **College A's chunks first** before measuring vector similarity—guaranteeing College B's PDFs can never leak into College A's answer.
+
+---
+
+## Phase 2: Auth, JWT Rotation & Multi-Tenant Workspaces
+
+### 1. Why Two Tokens (Access + Refresh)?
+- **Access Token (15 minutes)**: Sent in `Authorization: Bearer <token>`, stored only in React memory (never `localStorage`). Short lifetime limits damage if leaked.
+- **Refresh Token (7 days)**: Stored in an `httpOnly` cookie that browser JavaScript cannot read. Used only at `POST /auth/refresh` to silently obtain a new access token.
+
+### 2. Refresh Token Rotation & Reuse Detection (`auth.service.js`)
+- Every time `/auth/refresh` succeeds, the old refresh token becomes **single-use dead**: its SHA-256 hash in MongoDB is atomically swapped (`findOneAndUpdate`) with a brand-new token's hash (each token has a unique `jti`).
+- If an attacker replays an already-used token, the hash no longer matches—so the server immediately wipes `refresh_token_hash = null` to lock out the compromised session!
+
+### 3. Express Auth & RBAC Middleware (`middleware/auth.js`)
+- `authenticate` verifies the Bearer JWT, queries MongoDB by both `_id` and `workspace_id` from the token, and attaches `req.user`.
+- `requireRole("admin")` checks `req.user.role` and returns `403 Forbidden` if unauthorized.
+- **Golden Rule**: `req.user.workspaceId` ALWAYS comes from the verified JWT—never from `req.body` or URL params.

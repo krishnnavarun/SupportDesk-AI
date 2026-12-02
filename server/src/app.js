@@ -13,7 +13,9 @@ import helmet from "helmet";
 import { env } from "./config/env.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import { requestContext } from "./middleware/requestContext.js";
+import authRoutes from "./routes/auth.routes.js";
 import healthRoutes from "./routes/health.routes.js";
+import workspacesRoutes from "./routes/workspaces.routes.js";
 
 export function createApp() {
   const app = express();
@@ -36,8 +38,10 @@ export function createApp() {
   // 4. Attach per-request correlation ID and JSON request timing logs.
   app.use(requestContext);
 
-  // 5. Register routes (more routers added in Phases 2, 4, 5, 7, 8).
+  // 5. Register routes (more routers added in Phases 4, 5, 7, 8).
   app.use(healthRoutes);
+  app.use("/auth", authRoutes);
+  app.use("/workspaces", workspacesRoutes);
 
   // 6. 404 + global error handler must come LAST.
   app.use(notFoundHandler);

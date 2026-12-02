@@ -25,3 +25,15 @@ This document records engineering choices made while building **SupportDesk AI**
 ### 5. Separate `/health` and `/ready` Endpoints
 - **Choice**: `/health` (liveness: process is running) vs `/ready` (readiness: pings MongoDB and Redis).
 - **Why**: Prevents Docker or cloud platforms from restarting the server during a brief DB blip, while still blocking traffic until dependencies are reachable.
+
+---
+
+## Phase 2: Authentication, JWT Rotation & Multi-Tenancy
+
+### 6. `bcryptjs` for Passwords + SHA-256 for Refresh Tokens
+- **Choice**: Use `bcryptjs` (pure JS) for user passwords and `SHA-256` (`crypto.timingSafeEqual`) for refresh tokens.
+- **Why**: `bcryptjs` avoids native C++ build issues on Windows while giving salted bcrypt security; SHA-256 handles arbitrarily long JWTs (beyond bcrypt's 72-byte limit) safely because refresh JWTs already carry >128 bits of random entropy (`jti`).
+
+### 7. Scoped `httpOnly` Refresh Cookie (`path: "/auth"`)
+- **Choice**: Store the 7-day refresh token in an `httpOnly` cookie with `path: "/auth"` (`SameSite=Lax` in dev, `SameSite=None; Secure` in production).
+- **Why**: JavaScript cannot read `httpOnly` cookies (defending against XSS), and scoping `path: "/auth"` ensures normal API calls don't carry the refresh cookie unnecessarily.
