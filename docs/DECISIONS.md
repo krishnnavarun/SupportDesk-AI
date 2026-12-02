@@ -37,3 +37,11 @@ This document records engineering choices made while building **SupportDesk AI**
 ### 7. Scoped `httpOnly` Refresh Cookie (`path: "/auth"`)
 - **Choice**: Store the 7-day refresh token in an `httpOnly` cookie with `path: "/auth"` (`SameSite=Lax` in dev, `SameSite=None; Secure` in production).
 - **Why**: JavaScript cannot read `httpOnly` cookies (defending against XSS), and scoping `path: "/auth"` ensures normal API calls don't carry the refresh cookie unnecessarily.
+
+---
+
+## Phase 3: React Shell & Silent Refresh
+
+### 8. In-Memory Access Token + Deduplicated Refresh Mutex
+- **Choice**: Hold `accessToken` in Zustand memory (`authStore.js`), never `localStorage`, and share a single `refreshInFlight` promise inside `api/client.js`.
+- **Why**: Keeping access tokens out of `localStorage` prevents XSS theft; deduplicating concurrent `/auth/refresh` calls (including React 18 StrictMode double-mounts) ensures single-use refresh token rotation never triggers false reuse errors.

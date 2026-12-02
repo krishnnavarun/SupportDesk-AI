@@ -47,3 +47,18 @@ Think of Express as an **assembly line** of middleware functions:
 - `authenticate` verifies the Bearer JWT, queries MongoDB by both `_id` and `workspace_id` from the token, and attaches `req.user`.
 - `requireRole("admin")` checks `req.user.role` and returns `403 Forbidden` if unauthorized.
 - **Golden Rule**: `req.user.workspaceId` ALWAYS comes from the verified JWT—never from `req.body` or URL params.
+
+---
+
+## Phase 3: React Shell & Silent Refresh Auth Flow
+
+### 1. Why Silent Refresh on Page Reload?
+- Because `accessToken` lives in Zustand memory (not `localStorage`), pressing `F5` wipes React's memory.
+- On app startup (`App.jsx`), `bootstrapSession()` calls `POST /auth/refresh` with `credentials: "include"`. The browser automatically attaches the `httpOnly` cookie, and our Express server returns a fresh 15-minute `access_token` seamlessly!
+
+### 2. Why `refreshInFlight` Mutex Matters
+- Remember from Phase 2: every refresh token can only be used **once**.
+- If two components simultaneously fail with `401` and both call `/auth/refresh`, the second one would look like token theft! Storing the active `Promise` in `refreshInFlight` guarantees only one refresh request hits the backend.
+
+### 3. Role-Protected Routing (`ProtectedRoute.jsx`)
+- Routes are wrapped in `<ProtectedRoute allowedRoles={["admin"]} />` so students cannot visit `/documents`, `/members`, `/analytics`, or `/settings`—and even if someone bypasses React UI, the Express `requireRole("admin")` middleware still enforces it on the server.
