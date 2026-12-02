@@ -123,5 +123,31 @@ export function createFakeCollectionModel(uniqueFields = []) {
       docs.splice(idx, 1);
       return { deletedCount: 1 };
     },
+
+    async findOneAndDelete(filter) {
+      const idx = docs.findIndex((d) => matchesFilter(d, filter));
+      if (idx === -1) return null;
+      const [removed] = docs.splice(idx, 1);
+      return clone(removed);
+    },
+
+    async deleteMany(filter = {}) {
+      let deletedCount = 0;
+      for (let i = docs.length - 1; i >= 0; i -= 1) {
+        if (matchesFilter(docs[i], filter)) {
+          docs.splice(i, 1);
+          deletedCount += 1;
+        }
+      }
+      return { deletedCount };
+    },
+
+    async insertMany(items) {
+      const inserted = [];
+      for (const item of items) {
+        inserted.push(await this.create(item));
+      }
+      return inserted;
+    },
   };
 }

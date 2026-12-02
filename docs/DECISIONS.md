@@ -45,3 +45,15 @@ This document records engineering choices made while building **SupportDesk AI**
 ### 8. In-Memory Access Token + Deduplicated Refresh Mutex
 - **Choice**: Hold `accessToken` in Zustand memory (`authStore.js`), never `localStorage`, and share a single `refreshInFlight` promise inside `api/client.js`.
 - **Why**: Keeping access tokens out of `localStorage` prevents XSS theft; deduplicating concurrent `/auth/refresh` calls (including React 18 StrictMode double-mounts) ensures single-use refresh token rotation never triggers false reuse errors.
+
+---
+
+## Phase 4: Document Upload & BullMQ Ingestion
+
+### 9. BullMQ Background Worker + Redis Pub/Sub for WebSockets
+- **Choice**: Run PDF parsing, splitting, and Gemini batch embeddings in a separate BullMQ worker (`npm run worker`) and publish `document_status` events over Redis Pub/Sub to the Express WebSocket server (`/ws`).
+- **Why**: Heavy PDF parsing and Gemini API calls never block Express HTTP requests, and Redis Pub/Sub lets the worker notify connected admin browsers in real time.
+
+### 10. `pdfjs-dist` over `pdf-parse`
+- **Choice**: Extract PDF text page-by-page using Mozilla's `pdfjs-dist`.
+- **Why**: Preserves exact page numbers (`page = 1, 2, 3...`) cleanly in Node ES Modules so Phase 5 RAG citations can link to exact page numbers.

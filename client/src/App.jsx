@@ -6,6 +6,7 @@ import { refreshAccessToken } from "./api/client.js";
 import AppLayout from "./components/AppLayout.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import ToastContainer from "./components/ToastContainer.jsx";
+import DocumentsPage from "./pages/DocumentsPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import MembersPage from "./pages/MembersPage.jsx";
 import PlaceholderPage from "./pages/PlaceholderPage.jsx";
@@ -111,16 +112,7 @@ export default function App() {
 
               {/* Admin-only routes */}
               <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
-                <Route
-                  path="/documents"
-                  element={
-                    <PlaceholderPage
-                      title="College Documents"
-                      phase="Phase 4"
-                      description="Upload PDFs/TXT circulars and watch background chunking & Gemini embedding progress live."
-                    />
-                  }
-                />
+                <Route path="/documents" element={<DocumentsPage />} />
                 <Route path="/members" element={<MembersPage />} />
                 <Route
                   path="/analytics"

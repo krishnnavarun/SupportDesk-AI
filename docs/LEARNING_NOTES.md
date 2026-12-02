@@ -62,3 +62,21 @@ Think of Express as an **assembly line** of middleware functions:
 
 ### 3. Role-Protected Routing (`ProtectedRoute.jsx`)
 - Routes are wrapped in `<ProtectedRoute allowedRoles={["admin"]} />` so students cannot visit `/documents`, `/members`, `/analytics`, or `/settings`—and even if someone bypasses React UI, the Express `requireRole("admin")` middleware still enforces it on the server.
+
+---
+
+## Phase 4: Document Upload, Chunking, Embeddings & BullMQ
+
+### 1. Why a Background Queue (BullMQ)?
+- Embedding a 50-page college handbook with Gemini takes several seconds. If `POST /documents` waited for that, the browser request could time out.
+- Instead, `POST /documents` validates the file, saves it safely outside the web root, stores status `"queued"` in MongoDB, drops a job into **Redis (BullMQ)**, and returns `202 Accepted` immediately!
+
+### 2. Magic-Byte File Validation (`ingestion.service.js`)
+- Never trust a filename extension alone (someone can rename `virus.exe` to `fees.pdf`).
+- Every `.pdf` upload must start with `%PDF-`, and `.txt` uploads cannot contain binary NUL (`0x00`) bytes. We also compute a SHA-256 `file_hash` to block duplicate uploads inside the same college workspace.
+
+### 3. Chunking & Embeddings (`splitter.js` + `embeddings.js`)
+- **Cleaning**: Repeated headers/footers across pages are stripped so embeddings capture real answers, not boilerplate page numbers.
+- **Recursive splitting**: `RecursiveCharacterTextSplitter` breaks text into ~800-character chunks with 120-character overlap (so sentences at boundaries aren't cut in half), keeping each chunk's `page` number.
+- **Embeddings**: LangChain's `GoogleGenerativeAIEmbeddings` turns each chunk into a 768-number vector (`embedding`) representing its meaning, stored in MongoDB `chunks`.
+- **Idempotency**: Before inserting chunks, the worker deletes any old chunks for that `document_id`, so retrying a failed job never creates duplicates.

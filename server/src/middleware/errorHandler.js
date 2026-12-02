@@ -72,6 +72,15 @@ export function errorHandler(err, _req, res, _next) {
     });
   }
 
+  // Handle Multer upload errors (e.g., file exceeds MAX_UPLOAD_MB).
+  if (err?.name === "MulterError") {
+    const statusCode = err.code === "LIMIT_FILE_SIZE" ? 413 : 400;
+    return res.status(statusCode).json({
+      error: err.message,
+      details: { code: err.code, field: err.field ?? null },
+    });
+  }
+
   logger.error("Unhandled server error", {
     error: err?.message || String(err),
     stack: err?.stack,

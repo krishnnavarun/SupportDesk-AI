@@ -156,7 +156,7 @@ See [server/.env.example](file:///c:/Users/krish/Documents/SupportDesk-AI/server
 
 - [x] **Phase 1:** Express foundation, MongoDB Atlas + Redis config, Zod env validation, health checks
 - [x] **Phase 2:** Auth, JWT refresh-token rotation, workspaces, and RBAC
-- [ ] **Phase 3:** React shell (login, register, protected routes, light/dark layout)
+- [x] **Phase 3:** React shell (login, register, protected routes, light/dark layout)
 - [ ] **Phase 4:** PDF/TXT upload and BullMQ background ingestion pipeline
 - [ ] **Phase 5:** Grounded RAG with Atlas Vector Search (`workspace_id` pre-filter), citations & SSE streaming
 - [ ] **Phase 6:** LangChain.js agent with tools, Zod structured output, and guardrails
