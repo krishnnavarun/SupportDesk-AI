@@ -57,3 +57,15 @@ This document records engineering choices made while building **SupportDesk AI**
 ### 10. `pdfjs-dist` over `pdf-parse`
 - **Choice**: Extract PDF text page-by-page using Mozilla's `pdfjs-dist`.
 - **Why**: Preserves exact page numbers (`page = 1, 2, 3...`) cleanly in Node ES Modules so Phase 5 RAG citations can link to exact page numbers.
+
+---
+
+## Phase 5: Atlas Vector Search RAG, Grounded Citations & SSE Streaming
+
+### 11. Server-Sent Events (`POST /chat`) vs WebSockets (`/ws`)
+- **Choice**: Use SSE for token-by-token AI chat streaming, and WebSockets (`/ws`) for bi-directional real-time events (ingestion status, handover, live inbox, approvals).
+- **Why**: SSE works over standard HTTP `POST` (sending prompt JSON and streaming back `token`, `citations`, `done` events cleanly), while WebSockets handle persistent multi-room notifications.
+
+### 12. `$vectorSearch` Pre-Filtering + Citation Verification
+- **Choice**: Filter by `workspace_id` inside MongoDB `$vectorSearch.filter`, and verify every `[n]` citation index in `parseCitations()` before saving.
+- **Why**: Pre-filtering prevents cross-tenant retrieval leaks, and checking `1 <= n <= retrievedChunks.length` strips any hallucinated citation numbers.

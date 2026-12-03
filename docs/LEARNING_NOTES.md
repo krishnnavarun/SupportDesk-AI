@@ -80,3 +80,20 @@ Think of Express as an **assembly line** of middleware functions:
 - **Recursive splitting**: `RecursiveCharacterTextSplitter` breaks text into ~800-character chunks with 120-character overlap (so sentences at boundaries aren't cut in half), keeping each chunk's `page` number.
 - **Embeddings**: LangChain's `GoogleGenerativeAIEmbeddings` turns each chunk into a 768-number vector (`embedding`) representing its meaning, stored in MongoDB `chunks`.
 - **Idempotency**: Before inserting chunks, the worker deletes any old chunks for that `document_id`, so retrying a failed job never creates duplicates.
+
+---
+
+## Phase 5: Retrieval-Augmented Generation (RAG), Citations & SSE
+
+### 1. Why Pre-Filter `workspace_id` Inside `$vectorSearch`?
+- If you searched all colleges first and filtered afterwards in JavaScript, College B's chunks could crowd out College A's top-6 slots.
+- Putting `filter: { workspace_id: ObjectId(workspaceId) }` inside `$vectorSearch` forces MongoDB Atlas to scan **only** the current student's college chunks.
+
+### 2. How Grounded Citations Work (`generator.js`)
+1. Retrieved chunks are numbered `[1]`, `[2]`, ... inside `<retrieved_context>` delimiters.
+2. Gemini is instructed to answer **only** from those excerpts and cite `[1]`, `[2]` inline.
+3. `parseCitations()` extracts `[n]`, drops invalid numbers, and saves `{ document_id, title, page, snippet }` on the AI message in MongoDB.
+4. Clicking a citation chip in React opens the exact page number and text snippet!
+
+### 3. Saving Messages Even If the User Closes the Tab
+- `POST /chat` tracks `req.on("close")`. If a student closes their browser mid-stream, `handleChatTurn()` stops writing SSE bytes to `res` **but finishes reading the Gemini stream and saves the complete AI reply to MongoDB** so conversation history never breaks.

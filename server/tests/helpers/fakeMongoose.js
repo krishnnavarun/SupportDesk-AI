@@ -13,6 +13,12 @@ function normalizeValue(val) {
 
 function matchesFilter(doc, filter = {}) {
   for (const [key, expected] of Object.entries(filter)) {
+    if (expected && typeof expected === "object" && "$ne" in expected) {
+      if (normalizeValue(doc[key]) === normalizeValue(expected.$ne)) {
+        return false;
+      }
+      continue;
+    }
     if (normalizeValue(doc[key]) !== normalizeValue(expected)) {
       return false;
     }

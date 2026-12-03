@@ -20,6 +20,7 @@ export function createEmbeddingsClient() {
   return new GoogleGenerativeAIEmbeddings({
     apiKey: env.GOOGLE_API_KEY,
     model: env.EMBEDDING_MODEL,
+    maxRetries: 0,
   });
 }
 

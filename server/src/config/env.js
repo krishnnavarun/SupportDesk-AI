@@ -42,12 +42,17 @@ const envSchema = z.object({
 
   // --- AI / Gemini & RAG ---
   GOOGLE_API_KEY: z.string().default(""),
-  LLM_MODEL: z.string().default("gemini-3.8-flash"),
+  LLM_MODEL: z.string().default("gemini-3.5-flash-lite"),
   EMBEDDING_MODEL: z.string().default("gemini-embedding-2"),
   EMBEDDING_DIMENSIONS: z.coerce.number().int().min(1).default(3072),
   LLM_TEMPERATURE: z.coerce.number().min(0).max(2).default(0.2),
   RETRIEVAL_TOP_K: z.coerce.number().int().min(1).max(50).default(6),
   SIMILARITY_THRESHOLD: z.coerce.number().min(0).max(1).default(0.55),
+  RERANK_ENABLED: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
+  MAX_CONVERSATION_HISTORY: z.coerce.number().int().min(2).max(50).default(10),
 
   // --- Ingestion & Uploads ---
   CHUNK_SIZE: z.coerce.number().int().min(100).default(800),

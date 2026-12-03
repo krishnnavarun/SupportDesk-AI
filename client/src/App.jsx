@@ -6,6 +6,7 @@ import { refreshAccessToken } from "./api/client.js";
 import AppLayout from "./components/AppLayout.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import ToastContainer from "./components/ToastContainer.jsx";
+import ChatPage from "./pages/ChatPage.jsx";
 import DocumentsPage from "./pages/DocumentsPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import MembersPage from "./pages/MembersPage.jsx";
@@ -65,16 +66,7 @@ export default function App() {
           <Route element={<ProtectedRoute />}>
             <Route element={<AppLayout />}>
               <Route path="/" element={<Navigate to="/chat" replace />} />
-              <Route
-                path="/chat"
-                element={
-                  <PlaceholderPage
-                    title="Student AI Assistant Chat"
-                    phase="Phases 5 & 6"
-                    description="Streamed answers with source citations, tool calls, and human handover will live here."
-                  />
-                }
-              />
+              <Route path="/chat" element={<ChatPage />} />
               <Route
                 path="/tickets"
                 element={
