@@ -13,11 +13,14 @@ import helmet from "helmet";
 import { env } from "./config/env.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import { requestContext } from "./middleware/requestContext.js";
+import approvalsRoutes from "./routes/approvals.routes.js";
 import authRoutes from "./routes/auth.routes.js";
 import chatRoutes from "./routes/chat.routes.js";
 import conversationsRoutes from "./routes/conversations.routes.js";
 import documentsRoutes from "./routes/documents.routes.js";
 import healthRoutes from "./routes/health.routes.js";
+import inboxRoutes from "./routes/inbox.routes.js";
+import ticketsRoutes from "./routes/tickets.routes.js";
 import workspacesRoutes from "./routes/workspaces.routes.js";
 
 export function createApp() {
@@ -41,13 +44,16 @@ export function createApp() {
   // 4. Attach per-request correlation ID and JSON request timing logs.
   app.use(requestContext);
 
-  // 5. Register routes (more routers added in Phases 7, 8).
+  // 5. Register routes (more routers added in Phase 8).
   app.use(healthRoutes);
   app.use("/auth", authRoutes);
   app.use("/workspaces", workspacesRoutes);
   app.use("/documents", documentsRoutes);
   app.use("/chat", chatRoutes);
   app.use(conversationsRoutes);
+  app.use(inboxRoutes);
+  app.use("/tickets", ticketsRoutes);
+  app.use("/approvals", approvalsRoutes);
 
   // 6. 404 + global error handler must come LAST.
   app.use(notFoundHandler);

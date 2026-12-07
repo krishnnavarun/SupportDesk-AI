@@ -91,7 +91,7 @@ export function createFakeCollectionModel(uniqueFields = []) {
     },
 
     find(filter = {}) {
-      let matched = docs.filter((d) => matchesFilter(d, filter)).map(clone);
+      const matched = docs.filter((d) => matchesFilter(d, filter)).map(clone);
       return {
         sort(sortSpec = {}) {
           const entries = Object.entries(sortSpec);
@@ -104,6 +104,9 @@ export function createFakeCollectionModel(uniqueFields = []) {
             });
           }
           return Promise.resolve(matched);
+        },
+        then(resolve, reject) {
+          return Promise.resolve(matched).then(resolve, reject);
         },
       };
     },

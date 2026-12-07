@@ -81,3 +81,15 @@ This document records engineering choices made while building **SupportDesk AI**
 ### 14. Dual-Layer Sensitive Action Enforcement (HITL)
 - **Choice**: List `sensitive_actions` in the system prompt AND check `matchesSensitiveAction()` inside `create_ticket` so sensitive actions must flow through `request_approval`.
 - **Why**: Relying on prompts alone is fragile; enforcing the rule in tool code guarantees sensitive requests always pause at `waiting_approval`.
+
+---
+
+## Phase 7: Handover State Machine, Live Inbox, Tickets & Approvals
+
+### 15. Explicit Finite State Machine in `handover.service.js`
+- **Choice**: Define `ALLOWED_TRANSITIONS` (`ai`, `waiting_human`, `human`, `resolved`) and reject invalid transitions (such as claiming an already `resolved` conversation) with `400`.
+- **Why**: Prevents race conditions or inconsistent UI states when multiple staff interact with the inbox at once.
+
+### 16. Hidden AI Drafts (`is_draft: true`) Until Staff Action
+- **Choice**: Save AI-drafted staff replies in `messages` with `is_draft: true` and exclude `is_draft: true` from student conversation queries.
+- **Why**: Staff can generate a draft, edit it in the inbox, and explicitly publish it—students never see unreviewed drafts.

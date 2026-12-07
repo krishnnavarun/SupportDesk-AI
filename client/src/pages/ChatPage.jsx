@@ -21,6 +21,7 @@ import {
   rateMessageApi,
   streamChatApi,
 } from "../api/chat.api.js";
+import { useWebSocket } from "../hooks/useWebSocket.js";
 import { useAuthStore } from "../store/authStore.js";
 import { useUiStore } from "../store/uiStore.js";
 
@@ -35,6 +36,7 @@ export default function ChatPage() {
   const [isStreaming, setIsStreaming] = useState(false);
   const [activeTool, setActiveTool] = useState(null);
   const [pendingApproval, setPendingApproval] = useState(null);
+  const [staffTyping, setStaffTyping] = useState(false);
   const [selectedCitation, setSelectedCitation] = useState(null);
   const bottomRef = useRef(null);
 
@@ -48,6 +50,37 @@ export default function ChatPage() {
     queryFn: () => getConversationApi(activeConvId),
     enabled: Boolean(activeConvId) && !isStreaming,
   });
+
+  const { sendFrame } = useWebSocket((msg) => {
+    if (!msg?.event) return;
+    if (msg.event === "new_message" && msg.data?.conversation_id === activeConvId) {
+      setMessages((prev) => {
+        if (prev.some((m) => m.id === msg.data.id)) return prev;
+        return [...prev, msg.data];
+      });
+    } else if (msg.event === "conversation_updated" && msg.data?.id === activeConvId) {
+      queryClient.invalidateQueries({ queryKey: ["conversation", activeConvId] });
+      queryClient.invalidateQueries({ queryKey: ["conversations"] });
+    } else if (msg.event === "approval_decided") {
+      setPendingApproval(null);
+      addToast({
+        type: msg.data?.status === "approved" ? "success" : "info",
+        title: `Request ${msg.data?.status}`,
+        message: msg.data?.decision_note || `Action: ${msg.data?.action?.name}`,
+      });
+      if (activeConvId) {
+        queryClient.invalidateQueries({ queryKey: ["conversation", activeConvId] });
+      }
+    } else if (msg.event === "typing" && msg.data?.conversation_id === activeConvId) {
+      setStaffTyping(Boolean(msg.data?.is_typing));
+    }
+  });
+
+  useEffect(() => {
+    if (activeConvId) {
+      sendFrame({ type: "join_conversation", conversationId: activeConvId });
+    }
+  }, [activeConvId, sendFrame]);
 
   useEffect(() => {
     if (convDetail?.messages && !isStreaming) {
@@ -306,15 +339,31 @@ export default function ChatPage() {
             </div>
           ) : (
             messages.map((msg) => {
+              if (msg.sender_type === "system") {
+                return (
+                  <div key={msg.id} className="flex justify-center">
+                    <span className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                      {msg.content}
+                    </span>
+                  </div>
+                );
+              }
               const isStudent = msg.sender_type === "student";
+              const isAgent = msg.sender_type === "agent";
               return (
                 <div
                   key={msg.id}
                   className={`flex gap-3 ${isStudent ? "justify-end" : "justify-start"}`}
                 >
                   {!isStudent && (
-                    <div className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-600 dark:bg-blue-950 dark:text-blue-400">
-                      <Bot className="h-4 w-4" />
+                    <div
+                      className={`mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
+                        isAgent
+                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+                          : "bg-blue-100 text-blue-600 dark:bg-blue-950 dark:text-blue-400"
+                      }`}
+                    >
+                      {isAgent ? <Headset className="h-4 w-4" /> : <Bot className="h-4 w-4" />}
                     </div>
                   )}
 
@@ -407,6 +456,11 @@ export default function ChatPage() {
                 </div>
               );
             })
+          )}
+          {staffTyping && (
+            <p className="text-xs italic text-slate-500 dark:text-slate-400">
+              Staff member is typing...
+            </p>
           )}
           <div ref={bottomRef} />
         </div>

@@ -97,6 +97,14 @@ export async function initWebSocketServer(httpServer) {
           const msg = JSON.parse(String(raw));
           if (msg.type === "join_conversation" && msg.conversationId) {
             joinRoom(`conv:${payload.workspace_id}:${msg.conversationId}`, socket);
+          } else if (msg.type === "typing" && msg.conversationId) {
+            const convRoom = `conv:${payload.workspace_id}:${msg.conversationId}`;
+            broadcastToRoom(convRoom, "typing", {
+              conversation_id: msg.conversationId,
+              user_id: payload.sub,
+              role: payload.role,
+              is_typing: Boolean(msg.isTyping),
+            });
           }
         } catch {
           // Ignore malformed client frames.

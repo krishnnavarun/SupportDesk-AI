@@ -30,6 +30,7 @@ const conversationSchema = new mongoose.Schema(
     },
     title: { type: String, default: "New conversation", trim: true },
     summary: { type: String, default: "" },
+    unread_count: { type: Number, default: 0 },
     last_message_at: { type: Date, default: Date.now },
   },
   {
@@ -54,6 +55,7 @@ export function serializeConversation(doc) {
     assigned_agent_id: doc.assigned_agent_id ? String(doc.assigned_agent_id) : null,
     title: doc.title || "New conversation",
     summary: doc.summary || "",
+    unread_count: doc.unread_count ?? 0,
     last_message_at: doc.last_message_at,
     created_at: doc.created_at,
     updated_at: doc.updated_at,

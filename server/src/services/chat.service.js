@@ -102,9 +102,14 @@ export async function handleChatTurn({
     content: message,
   });
 
+  const nextUnread =
+    conversation.status === "human" || conversation.status === "waiting_human"
+      ? (conversation.unread_count || 0) + 1
+      : conversation.unread_count || 0;
+
   await Conversation.updateOne(
     { _id: conversation._id, workspace_id: workspaceId },
-    { $set: { last_message_at: new Date() } }
+    { $set: { last_message_at: new Date(), unread_count: nextUnread } }
   );
 
   // 2. If a human staff member has claimed this conversation, AI stays silent.

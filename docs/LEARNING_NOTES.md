@@ -115,3 +115,19 @@ Think of Express as an **assembly line** of middleware functions:
 
 ### 3. Human-in-the-Loop (`request_approval`)
 - Actions like `fee_refund`, `certificate_issuance`, or `hostel_change` never run automatically. Instead, `request_approval` creates a `Ticket` (`waiting_approval`) + a pending `Approval` record and notifies staff over WebSockets.
+
+---
+
+## Phase 7: Human Handover, Agent Inbox, Tickets & Approvals
+
+### 1. Conversation State Machine (`handover.service.js`)
+- Conversations follow clear transitions: `ai` $\rightarrow$ `waiting_human` $\rightarrow$ `human` $\rightarrow$ `resolved` (or released back from `human` $\rightarrow$ `ai`).
+- While status is `human`, `chat.service.js` skips calling the AI agent completely and forwards student messages directly to staff over `/ws`!
+
+### 2. Real-Time Multi-Room WebSockets (`wsServer.js`)
+- Each connected user joins `user:<workspaceId>:<userId>`.
+- Staff also join `staff:<workspaceId>`, and active chat viewers join `conv:<workspaceId>:<convId>`.
+- When staff claim a chat, send a reply, or approve a pending action, Redis Pub/Sub broadcasts `new_message`, `conversation_updated`, and `approval_decided` live to both staff and the student.
+
+### 3. Ticket Audit History (`ticket.service.js`)
+- Every status, priority, or assignee change pushes a `{ status, note, actor_id, actor_role, changed_at }` entry into `ticket.history` so both students and admins have a full timeline.

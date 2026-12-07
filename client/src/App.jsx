@@ -6,13 +6,16 @@ import { refreshAccessToken } from "./api/client.js";
 import AppLayout from "./components/AppLayout.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import ToastContainer from "./components/ToastContainer.jsx";
+import ApprovalsPage from "./pages/ApprovalsPage.jsx";
 import ChatPage from "./pages/ChatPage.jsx";
 import DocumentsPage from "./pages/DocumentsPage.jsx";
+import InboxPage from "./pages/InboxPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import MembersPage from "./pages/MembersPage.jsx";
 import PlaceholderPage from "./pages/PlaceholderPage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
 import SettingsPage from "./pages/SettingsPage.jsx";
+import TicketsPage from "./pages/TicketsPage.jsx";
 import { useAuthStore } from "./store/authStore.js";
 
 const queryClient = new QueryClient({
@@ -67,39 +70,12 @@ export default function App() {
             <Route element={<AppLayout />}>
               <Route path="/" element={<Navigate to="/chat" replace />} />
               <Route path="/chat" element={<ChatPage />} />
-              <Route
-                path="/tickets"
-                element={
-                  <PlaceholderPage
-                    title="Tickets"
-                    phase="Phase 7"
-                    description="Track your service requests, priorities, and ticket status timeline here."
-                  />
-                }
-              />
+              <Route path="/tickets" element={<TicketsPage />} />
 
               {/* Agent + Admin routes */}
               <Route element={<ProtectedRoute allowedRoles={["agent", "admin"]} />}>
-                <Route
-                  path="/inbox"
-                  element={
-                    <PlaceholderPage
-                      title="Live Agent Inbox"
-                      phase="Phase 7"
-                      description="Claim student conversations, review AI-drafted replies, and chat live over WebSockets."
-                    />
-                  }
-                />
-                <Route
-                  path="/approvals"
-                  element={
-                    <PlaceholderPage
-                      title="Pending Approvals"
-                      phase="Phase 7"
-                      description="Approve or reject sensitive AI actions (fee refunds, certificates, hostel changes)."
-                    />
-                  }
-                />
+                <Route path="/inbox" element={<InboxPage />} />
+                <Route path="/approvals" element={<ApprovalsPage />} />
               </Route>
 
               {/* Admin-only routes */}
