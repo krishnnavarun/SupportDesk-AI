@@ -158,7 +158,7 @@ See [server/.env.example](file:///c:/Users/krish/Documents/SupportDesk-AI/server
 - [x] **Phase 2:** Auth, JWT refresh-token rotation, workspaces, and RBAC
 - [x] **Phase 3:** React shell (login, register, protected routes, light/dark layout)
 - [x] **Phase 4:** PDF/TXT upload and BullMQ background ingestion pipeline
-- [ ] **Phase 5:** Grounded RAG with Atlas Vector Search (`workspace_id` pre-filter), citations & SSE streaming
+- [x] **Phase 5:** Grounded RAG with Atlas Vector Search (`workspace_id` pre-filter), citations & SSE streaming
 - [ ] **Phase 6:** LangChain.js agent with tools, Zod structured output, and guardrails
 - [ ] **Phase 7:** Human approval flow, agent inbox, AI-drafted replies & WebSocket handover
 - [ ] **Phase 8:** Admin analytics, Redis rate limiting, daily quotas & embeddable chat widget

@@ -41,6 +41,20 @@ router.get(
 );
 
 router.post(
+  "/conversations/:id/escalate",
+  authenticate,
+  asyncHandler(async (req, res) => {
+    const result = await chatService.escalateConversation({
+      workspaceId: req.user.workspaceId,
+      userId: req.user.id,
+      role: req.user.role,
+      conversationId: req.params.id,
+    });
+    res.status(200).json(result);
+  })
+);
+
+router.post(
   "/messages/:id/rating",
   authenticate,
   validate(rateMessageSchema),

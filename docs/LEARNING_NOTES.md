@@ -97,3 +97,21 @@ Think of Express as an **assembly line** of middleware functions:
 
 ### 3. Saving Messages Even If the User Closes the Tab
 - `POST /chat` tracks `req.on("close")`. If a student closes their browser mid-stream, `handleChatTurn()` stops writing SSE bytes to `res` **but finishes reading the Gemini stream and saves the complete AI reply to MongoDB** so conversation history never breaks.
+
+---
+
+## Phase 6: AI Agent, Tool Calling, Structured Output & Guardrails
+
+### 1. How a Tool-Calling Agent Loop Works (`agentLoop.js`)
+1. **Input Guardrails** check for prompt injection, medical/legal advice, or message length limits before the LLM is even called.
+2. **Escalation Triggers** check if the student asked for a human, hit workspace `escalation_keywords`, sounded strongly frustrated, or got 2 low-confidence replies in a row.
+3. **The Loop (`MAX_AGENT_ITERATIONS = 5`)**:
+   - We bind our 5 tools (`model.bindTools(tools)`) so Gemini can either reply in text OR return `tool_calls` (like `kb_search` or `create_ticket`).
+   - Whenever Gemini requests a tool, our server runs the JavaScript tool function, attaches the result as a `ToolMessage`, and sends it back to Gemini until it produces a final grounded answer.
+
+### 2. Structured Output with Zod (`structured.js`)
+- When creating a ticket, `model.withStructuredOutput(ticketClassificationSchema)` asks Gemini to fill out a strict `{ category, priority, sentiment, summary }` JSON shape.
+- If parsing fails, we retry once, then fall back to safe defaults (`category: "general"`, `priority: "medium"`) so ticket creation never crashes.
+
+### 3. Human-in-the-Loop (`request_approval`)
+- Actions like `fee_refund`, `certificate_issuance`, or `hostel_change` never run automatically. Instead, `request_approval` creates a `Ticket` (`waiting_approval`) + a pending `Approval` record and notifies staff over WebSockets.

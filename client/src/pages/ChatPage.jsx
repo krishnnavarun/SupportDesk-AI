@@ -2,16 +2,20 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BookOpen,
   Bot,
+  Clock,
+  Headset,
   Loader2,
   MessageSquarePlus,
   Send,
   ThumbsDown,
   ThumbsUp,
   User,
+  Wrench,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
+  escalateConversationApi,
   getConversationApi,
   listConversationsApi,
   rateMessageApi,
@@ -29,6 +33,8 @@ export default function ChatPage() {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
+  const [activeTool, setActiveTool] = useState(null);
+  const [pendingApproval, setPendingApproval] = useState(null);
   const [selectedCitation, setSelectedCitation] = useState(null);
   const bottomRef = useRef(null);
 
@@ -66,10 +72,28 @@ export default function ChatPage() {
     },
   });
 
+  const escalateMutation = useMutation({
+    mutationFn: (convId) => escalateConversationApi(convId),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["conversation", data.conversation.id] });
+      queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      addToast({
+        type: "info",
+        title: "Connected to staff queue",
+        message: "A staff member will reply to this conversation shortly.",
+      });
+    },
+    onError: (err) => {
+      addToast({ type: "error", title: "Could not escalate", message: err.message });
+    },
+  });
+
   function startNewChat() {
     setActiveConvId(null);
     setMessages([]);
     setSelectedCitation(null);
+    setPendingApproval(null);
+    setActiveTool(null);
   }
 
   async function handleSend(e) {
@@ -110,6 +134,12 @@ export default function ChatPage() {
                 m.id === tempAiId ? { ...m, content: m.content + (data.text || "") } : m
               )
             );
+          } else if (event === "tool_call") {
+            setActiveTool(data.status === "running" ? data.name : null);
+          } else if (event === "approval_required") {
+            setPendingApproval(data);
+          } else if (event === "handover") {
+            queryClient.invalidateQueries({ queryKey: ["conversations"] });
           } else if (event === "citations") {
             setMessages((prev) =>
               prev.map((m) =>
@@ -119,6 +149,7 @@ export default function ChatPage() {
           } else if (event === "done") {
             resolvedConvId = data.conversation_id;
             setActiveConvId(data.conversation_id);
+            setActiveTool(null);
             setMessages((prev) => {
               if (data.human_active) {
                 return prev.filter((m) => m.id !== tempAiId);
@@ -129,6 +160,7 @@ export default function ChatPage() {
                       ...m,
                       id: data.message_id || tempAiId,
                       citations: data.citations || m.citations,
+                      tool_calls: data.tool_calls || [],
                       confidence: data.confidence ?? null,
                       low_confidence: Boolean(data.low_confidence),
                       streaming: false,
@@ -217,12 +249,49 @@ export default function ChatPage() {
               </p>
             </div>
           </div>
-          {convDetail?.conversation?.status === "human" && (
-            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-              Connected to staff
-            </span>
-          )}
+          <div className="flex items-center gap-2">
+            {convDetail?.conversation?.status === "human" ? (
+              <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                Connected to staff
+              </span>
+            ) : convDetail?.conversation?.status === "waiting_human" ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+                <Clock className="h-3 w-3" />
+                Waiting for staff
+              </span>
+            ) : (
+              activeConvId && (
+                <button
+                  type="button"
+                  onClick={() => escalateMutation.mutate(activeConvId)}
+                  disabled={escalateMutation.isPending}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  <Headset className="h-3.5 w-3.5" />
+                  Talk to a human
+                </button>
+              )
+            )}
+          </div>
         </div>
+
+        {/* Live Agent Tool / Approval Indicators */}
+        {(activeTool || pendingApproval) && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs dark:border-slate-800 dark:bg-slate-950/60">
+            {activeTool && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100 px-2.5 py-0.5 font-medium text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                <Wrench className="h-3 w-3 animate-pulse" />
+                AI is using tool: {activeTool}
+              </span>
+            )}
+            {pendingApproval && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-0.5 font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                <Clock className="h-3 w-3" />
+                Waiting for staff approval ({pendingApproval.action})
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Messages */}
         <div className="flex-1 space-y-4 overflow-y-auto p-4">
@@ -259,6 +328,21 @@ export default function ChatPage() {
                     <p className="whitespace-pre-wrap leading-relaxed">
                       {msg.content || (msg.streaming ? "Thinking..." : "")}
                     </p>
+
+                    {/* Tools used by AI */}
+                    {msg.tool_calls?.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {msg.tool_calls.map((tc, i) => (
+                          <span
+                            key={`${tc.name}-${i}`}
+                            className="inline-flex items-center gap-1 rounded bg-slate-200/70 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                          >
+                            <Wrench className="h-2.5 w-2.5" />
+                            {tc.name}
+                          </span>
+                        ))}
+                      </div>
+                    )}
 
                     {/* Clickable Citation Chips */}
                     {msg.citations?.length > 0 && (

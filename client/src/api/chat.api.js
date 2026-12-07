@@ -16,6 +16,12 @@ export function rateMessageApi(messageId, payload) {
   });
 }
 
+export function escalateConversationApi(conversationId) {
+  return apiFetch(`/conversations/${conversationId}/escalate`, {
+    method: "POST",
+  });
+}
+
 /**
  * Send a chat message and read the Server-Sent Events (SSE) stream token by token.
  */

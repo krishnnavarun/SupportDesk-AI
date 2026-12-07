@@ -4,14 +4,12 @@
 
 import mongoose from "mongoose";
 import { env } from "../config/env.js";
-import { logger } from "../config/logger.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { Conversation, serializeConversation } from "../models/Conversation.model.js";
 import { Message, serializeMessage } from "../models/Message.model.js";
 import { Workspace } from "../models/Workspace.model.js";
 import { publishWsEvent } from "../ws/wsServer.js";
-import { streamRagAnswer } from "./rag/generator.js";
-import { retrieveRelevantChunks } from "./rag/retriever.js";
+import { runAgentTurn } from "./agent/agentLoop.js";
 
 /**
  * Find an existing conversation (enforcing tenant & student ownership) or create a new one.
@@ -72,6 +70,7 @@ async function updateRollingSummaryIfNeeded(conversation, allMessages) {
 export async function handleChatTurn({
   workspaceId,
   userId,
+  userEmail = "",
   role,
   conversationId,
   message,
@@ -79,8 +78,7 @@ export async function handleChatTurn({
   isDisconnected,
   deps = {},
 }) {
-  const retrieveFn = deps.retrieveFn || retrieveRelevantChunks;
-  const streamRagFn = deps.streamRagFn || streamRagAnswer;
+  const runAgentFn = deps.runAgentFn || runAgentTurn;
 
   const workspace = await Workspace.findOne({ _id: workspaceId });
   if (!workspace) {
@@ -142,42 +140,37 @@ export async function handleChatTurn({
 
   const recentHistory = allMessages.slice(-env.MAX_CONVERSATION_HISTORY);
 
-  // 4. Retrieve tenant-filtered chunks via Atlas Vector Search.
-  let retrievedChunks = [];
-  try {
-    retrievedChunks = await retrieveFn({
-      workspaceId,
-      query: message,
-    });
-  } catch (err) {
-    logger.warn("Vector retrieval failed; falling back to empty context", {
-      error: err.message,
-    });
-  }
+  // 4. Run the AI agent loop (guardrails -> escalation -> tools/RAG -> output check).
+  const safeEmit = async (event, data) => {
+    if (!isDisconnected()) {
+      emit(event, data);
+    }
+  };
 
-  // 5. Stream AI answer tokens (keep running even if client disconnects so DB stays consistent).
-  const ragResult = await streamRagFn({
-    question: message,
-    retrievedChunks,
+  const agentResult = await runAgentFn({
+    workspaceId,
+    userId,
+    userEmail,
+    role,
+    conversationId: conversation._id,
+    message,
     history: recentHistory,
     summary: conversation.summary || "",
     workspaceSettings: workspace.settings || {},
-    onToken: async (token) => {
-      if (!isDisconnected()) {
-        emit("token", { text: token });
-      }
-    },
+    emit: safeEmit,
+    deps,
   });
 
-  // 6. Persist the full AI message after stream completion.
+  // 5. Persist the full AI message after stream completion (even if client disconnected).
   const aiMsg = await Message.create({
     workspace_id: workspaceId,
     conversation_id: conversation._id,
     sender_type: "ai",
     sender_id: null,
-    content: ragResult.content,
-    citations: ragResult.citations,
-    confidence: ragResult.confidence,
+    content: agentResult.content,
+    citations: agentResult.citations,
+    tool_calls: agentResult.toolCalls,
+    confidence: agentResult.confidence,
   });
 
   await Conversation.updateOne(
@@ -188,15 +181,18 @@ export async function handleChatTurn({
   await updateRollingSummaryIfNeeded(conversation, [...allMessages, studentMsg, aiMsg]);
 
   if (!isDisconnected()) {
-    if (ragResult.citations.length > 0) {
-      emit("citations", { citations: ragResult.citations });
+    if (agentResult.citations.length > 0) {
+      emit("citations", { citations: agentResult.citations });
     }
     emit("done", {
       conversation_id: String(conversation._id),
       message_id: String(aiMsg._id),
-      confidence: ragResult.confidence,
-      low_confidence: ragResult.lowConfidence,
-      citations: ragResult.citations,
+      confidence: agentResult.confidence,
+      low_confidence: agentResult.lowConfidence,
+      citations: agentResult.citations,
+      tool_calls: agentResult.toolCalls,
+      escalated: agentResult.escalated,
+      approval_required: agentResult.approvalRequired,
     });
   }
 }
@@ -276,4 +272,46 @@ export async function rateMessage({ workspaceId, userId, role, messageId, score,
   );
 
   return serializeMessage(updated);
+}
+
+/**
+ * Student manually clicks "Talk to a human" to move conversation to `waiting_human`.
+ */
+export async function escalateConversation({ workspaceId, userId, role, conversationId }) {
+  if (!mongoose.Types.ObjectId.isValid(conversationId)) {
+    throw new AppError("Conversation not found.", 404);
+  }
+
+  const filter =
+    role === "student"
+      ? { _id: conversationId, workspace_id: workspaceId, user_id: userId }
+      : { _id: conversationId, workspace_id: workspaceId };
+
+  const updated = await Conversation.findOneAndUpdate(
+    filter,
+    { $set: { status: "waiting_human", last_message_at: new Date() } },
+    { new: true }
+  );
+  if (!updated) {
+    throw new AppError("Conversation not found.", 404);
+  }
+
+  const sysMsg = await Message.create({
+    workspace_id: workspaceId,
+    conversation_id: updated._id,
+    sender_type: "system",
+    sender_id: null,
+    content: "Conversation escalated to human staff. Please wait for an agent to join.",
+  });
+
+  await publishWsEvent({
+    room: `staff:${workspaceId}`,
+    event: "conversation_updated",
+    data: serializeConversation(updated),
+  });
+
+  return {
+    conversation: serializeConversation(updated),
+    system_message: serializeMessage(sysMsg),
+  };
 }

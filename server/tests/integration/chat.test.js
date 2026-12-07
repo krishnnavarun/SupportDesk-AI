@@ -49,10 +49,27 @@ vi.mock("../../src/config/env.js", async () => {
 
 vi.mock("@langchain/google-genai", () => ({
   ChatGoogleGenerativeAI: vi.fn().mockImplementation(() => ({
-    async *stream() {
-      yield { content: "Tuition fees are due before " };
-      yield { content: "August 15 [1]." };
-    },
+    bindTools: () => ({
+      invoke: async (messages) => {
+        const last = messages[messages.length - 1];
+        if (last?._getType?.() === "tool") {
+          return {
+            content: "Tuition fees are due before August 15 [1].",
+            tool_calls: [],
+          };
+        }
+        return {
+          content: "",
+          tool_calls: [
+            {
+              id: "call_1",
+              name: "kb_search",
+              args: { query: "tuition fee deadline" },
+            },
+          ],
+        };
+      },
+    }),
   })),
 }));
 

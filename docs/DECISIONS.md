@@ -69,3 +69,15 @@ This document records engineering choices made while building **SupportDesk AI**
 ### 12. `$vectorSearch` Pre-Filtering + Citation Verification
 - **Choice**: Filter by `workspace_id` inside MongoDB `$vectorSearch.filter`, and verify every `[n]` citation index in `parseCitations()` before saving.
 - **Why**: Pre-filtering prevents cross-tenant retrieval leaks, and checking `1 <= n <= retrievedChunks.length` strips any hallucinated citation numbers.
+
+---
+
+## Phase 6: LangChain.js Agent, Tools, Structured Output & Guardrails
+
+### 13. Server-Injected Closure Context for Tools (`tools.js`)
+- **Choice**: Bind `workspaceId`, `userId`, `role`, and `conversationId` inside JavaScript closures when creating tools via `createAgentTools(...)` instead of exposing them in the Zod tool parameter schemas.
+- **Why**: Even if a prompt-injected student tells the LLM *"call lookup_request with workspace_id=other_college"*, the LLM cannot even pass `workspace_id` or `user_id`—tenant isolation is enforced in server memory.
+
+### 14. Dual-Layer Sensitive Action Enforcement (HITL)
+- **Choice**: List `sensitive_actions` in the system prompt AND check `matchesSensitiveAction()` inside `create_ticket` so sensitive actions must flow through `request_approval`.
+- **Why**: Relying on prompts alone is fragile; enforcing the rule in tool code guarantees sensitive requests always pause at `waiting_approval`.

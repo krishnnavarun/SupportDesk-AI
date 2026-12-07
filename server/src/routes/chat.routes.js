@@ -38,6 +38,7 @@ router.post("/", authenticate, validate(chatRequestSchema), async (req, res) => 
     await handleChatTurn({
       workspaceId: req.user.workspaceId,
       userId: req.user.id,
+      userEmail: req.user.email,
       role: req.user.role,
       conversationId: req.body.conversation_id,
       message: req.body.message,
