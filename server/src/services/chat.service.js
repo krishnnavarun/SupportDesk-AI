@@ -10,6 +10,7 @@ import { Message, serializeMessage } from "../models/Message.model.js";
 import { Workspace } from "../models/Workspace.model.js";
 import { publishWsEvent } from "../ws/wsServer.js";
 import { runAgentTurn } from "./agent/agentLoop.js";
+import { estimateTokens, recordUsage } from "./quota.service.js";
 
 /**
  * Find an existing conversation (enforcing tenant & student ownership) or create a new one.
@@ -182,6 +183,12 @@ export async function handleChatTurn({
     { _id: conversation._id, workspace_id: workspaceId },
     { $set: { last_message_at: new Date() } }
   );
+
+  await recordUsage({
+    workspaceId,
+    userId,
+    tokens: estimateTokens(message, agentResult.content),
+  }).catch(() => {});
 
   await updateRollingSummaryIfNeeded(conversation, [...allMessages, studentMsg, aiMsg]);
 

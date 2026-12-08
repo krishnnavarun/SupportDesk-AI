@@ -4,8 +4,10 @@
  */
 
 import { Router } from "express";
+import { env } from "../config/env.js";
 import { authenticate } from "../middleware/auth.js";
 import { asyncHandler } from "../middleware/errorHandler.js";
+import { createRateLimiter } from "../middleware/rateLimit.js";
 import { validate } from "../middleware/validate.js";
 import { loginSchema, registerSchema } from "../schemas/auth.schema.js";
 import * as authService from "../services/auth.service.js";
@@ -17,8 +19,16 @@ import {
 
 const router = Router();
 
+const authLimiter = createRateLimiter({
+  prefix: "auth",
+  limit: env.AUTH_RATE_LIMIT_PER_MIN,
+  windowSeconds: 60,
+  keyFn: (req) => req.ip || "unknown",
+});
+
 router.post(
   "/register",
+  authLimiter,
   validate(registerSchema),
   asyncHandler(async (req, res) => {
     const { authData, refreshToken } = await authService.registerUser(req.body);
@@ -29,6 +39,7 @@ router.post(
 
 router.post(
   "/login",
+  authLimiter,
   validate(loginSchema),
   asyncHandler(async (req, res) => {
     const { authData, refreshToken } = await authService.loginUser(req.body);
@@ -39,6 +50,7 @@ router.post(
 
 router.post(
   "/refresh",
+  authLimiter,
   asyncHandler(async (req, res) => {
     const rawRefreshToken = req.cookies?.[REFRESH_COOKIE_NAME];
     try {

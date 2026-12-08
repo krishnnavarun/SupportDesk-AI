@@ -131,3 +131,19 @@ Think of Express as an **assembly line** of middleware functions:
 
 ### 3. Ticket Audit History (`ticket.service.js`)
 - Every status, priority, or assignee change pushes a `{ status, note, actor_id, actor_role, changed_at }` entry into `ticket.history` so both students and admins have a full timeline.
+
+---
+
+## Phase 8: Analytics, Rate Limiting, Quotas & Embeddable Widget
+
+### 1. Why Both Rate Limiting (Redis) AND Daily Quotas (MongoDB)?
+- **Rate Limiting (`rateLimit.js`)** stops sudden bursts (e.g., 20 messages/minute) using fast in-memory Redis counters and returns HTTP `429` with a `Retry-After` header.
+- **Daily Quotas (`quota.service.js`)** protect your Gemini API bill across an entire day (e.g., 100 messages/day per student and 1,000/day per college) stored in the `usage` collection.
+
+### 2. Unanswered Topics Analytics (`analytics.service.js`)
+- Beyond counting total chats, we group student questions where the AI returned low confidence (`< 0.5`) or "I don't know" into **Unanswered Topics**—telling the college admin *which missing PDFs to upload next*!
+
+### 3. How the Embeddable Widget Works (`widget.js` + `WidgetChatPage.jsx`)
+- A college website adds one `<script src=".../widget.js" data-public-key="pk_...">` tag.
+- `widget.js` fetches theme settings from `GET /widget/config`, draws a floating button in the college's brand color, and opens an `<iframe>` to `/widget`.
+- `public_key` **never** grants staff access—guests can ask read-only RAG questions and must enter a name + email before creating a support ticket.

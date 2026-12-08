@@ -60,8 +60,11 @@ const envSchema = z.object({
   MAX_UPLOAD_MB: z.coerce.number().int().min(1).default(20),
 
   // --- Rate Limiting & Quotas ---
+  AUTH_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).default(30),
   CHAT_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).default(20),
+  GUEST_CHAT_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).default(10),
   DAILY_USER_QUOTA: z.coerce.number().int().min(1).default(100),
+  DAILY_WORKSPACE_QUOTA: z.coerce.number().int().min(1).default(1000),
 
   // --- CORS & Frontend ---
   CLIENT_URL: z.string().default("http://localhost:5173"),

@@ -115,14 +115,24 @@ export function createFakeCollectionModel(uniqueFields = []) {
       const idx = docs.findIndex((d) => matchesFilter(d, filter));
       if (idx === -1) return { matchedCount: 0, modifiedCount: 0 };
       Object.assign(docs[idx], clone(update.$set || {}), { updated_at: new Date() });
+      for (const [k, delta] of Object.entries(update.$inc || {})) {
+        docs[idx][k] = Number(docs[idx][k] || 0) + Number(delta);
+      }
       return { matchedCount: 1, modifiedCount: 1 };
     },
 
     async findOneAndUpdate(filter, update, options = {}) {
-      const idx = docs.findIndex((d) => matchesFilter(d, filter));
-      if (idx === -1) return null;
+      let idx = docs.findIndex((d) => matchesFilter(d, filter));
+      if (idx === -1) {
+        if (!options.upsert) return null;
+        const created = await this.create({ ...filter });
+        idx = docs.findIndex((d) => String(d._id) === String(created._id));
+      }
       const before = clone(docs[idx]);
       Object.assign(docs[idx], clone(update.$set || {}), { updated_at: new Date() });
+      for (const [k, delta] of Object.entries(update.$inc || {})) {
+        docs[idx][k] = Number(docs[idx][k] || 0) + Number(delta);
+      }
       return options.new ? clone(docs[idx]) : before;
     },
 

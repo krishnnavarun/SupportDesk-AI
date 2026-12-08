@@ -25,6 +25,12 @@ vi.mock("../../src/models/Message.model.js", async () => {
   return { ...actual, Message: createFakeCollectionModel() };
 });
 
+vi.mock("../../src/models/Usage.model.js", async () => {
+  const actual = await vi.importActual("../../src/models/Usage.model.js");
+  const { createFakeCollectionModel } = await import("../helpers/fakeMongoose.js");
+  return { ...actual, Usage: createFakeCollectionModel() };
+});
+
 vi.mock("../../src/ws/wsServer.js", () => ({
   publishWsEvent: vi.fn().mockResolvedValue(undefined),
 }));
@@ -76,6 +82,7 @@ vi.mock("@langchain/google-genai", () => ({
 import { createApp } from "../../src/app.js";
 import { Conversation } from "../../src/models/Conversation.model.js";
 import { Message } from "../../src/models/Message.model.js";
+import { Usage } from "../../src/models/Usage.model.js";
 import { User } from "../../src/models/User.model.js";
 import { Workspace } from "../../src/models/Workspace.model.js";
 import { publishWsEvent } from "../../src/ws/wsServer.js";
@@ -102,6 +109,7 @@ describe("Phase 5 Integration & Security: SSE Chat, Citations, Rating & Isolatio
     Workspace.clear();
     Conversation.clear();
     Message.clear();
+    Usage.clear();
     vi.clearAllMocks();
     app = createApp();
   });

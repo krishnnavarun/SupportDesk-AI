@@ -13,6 +13,7 @@ import helmet from "helmet";
 import { env } from "./config/env.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import { requestContext } from "./middleware/requestContext.js";
+import analyticsRoutes from "./routes/analytics.routes.js";
 import approvalsRoutes from "./routes/approvals.routes.js";
 import authRoutes from "./routes/auth.routes.js";
 import chatRoutes from "./routes/chat.routes.js";
@@ -21,15 +22,22 @@ import documentsRoutes from "./routes/documents.routes.js";
 import healthRoutes from "./routes/health.routes.js";
 import inboxRoutes from "./routes/inbox.routes.js";
 import ticketsRoutes from "./routes/tickets.routes.js";
+import widgetRoutes from "./routes/widget.routes.js";
 import workspacesRoutes from "./routes/workspaces.routes.js";
 
 export function createApp() {
   const app = express();
 
-  // 1. Security headers (X-Content-Type-Options, X-Frame-Options, etc.).
-  app.use(helmet());
+  // 1. Security headers (allow cross-origin widget/API fetches cleanly).
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: "cross-origin" },
+    })
+  );
 
-  // 2. CORS: allow the React app (with httpOnly cookies) and configured origins.
+  // 2. CORS: allow the React app (with httpOnly cookies) and configured origins;
+  //    `/widget/*` allows any browser origin and enforces per-workspace `allowed_origins`.
+  app.use("/widget", cors({ origin: true }));
   app.use(
     cors({
       origin: env.allowedOriginsList,
@@ -44,7 +52,7 @@ export function createApp() {
   // 4. Attach per-request correlation ID and JSON request timing logs.
   app.use(requestContext);
 
-  // 5. Register routes (more routers added in Phase 8).
+  // 5. Register routes.
   app.use(healthRoutes);
   app.use("/auth", authRoutes);
   app.use("/workspaces", workspacesRoutes);
@@ -54,6 +62,8 @@ export function createApp() {
   app.use(inboxRoutes);
   app.use("/tickets", ticketsRoutes);
   app.use("/approvals", approvalsRoutes);
+  app.use("/analytics", analyticsRoutes);
+  app.use("/widget", widgetRoutes);
 
   // 6. 404 + global error handler must come LAST.
   app.use(notFoundHandler);

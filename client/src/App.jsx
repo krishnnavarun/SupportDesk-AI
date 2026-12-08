@@ -6,16 +6,17 @@ import { refreshAccessToken } from "./api/client.js";
 import AppLayout from "./components/AppLayout.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import ToastContainer from "./components/ToastContainer.jsx";
+import AnalyticsPage from "./pages/AnalyticsPage.jsx";
 import ApprovalsPage from "./pages/ApprovalsPage.jsx";
 import ChatPage from "./pages/ChatPage.jsx";
 import DocumentsPage from "./pages/DocumentsPage.jsx";
 import InboxPage from "./pages/InboxPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import MembersPage from "./pages/MembersPage.jsx";
-import PlaceholderPage from "./pages/PlaceholderPage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
 import SettingsPage from "./pages/SettingsPage.jsx";
 import TicketsPage from "./pages/TicketsPage.jsx";
+import WidgetChatPage from "./pages/WidgetChatPage.jsx";
 import { useAuthStore } from "./store/authStore.js";
 
 const queryClient = new QueryClient({
@@ -61,9 +62,10 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <Routes>
-          {/* Public auth routes */}
+          {/* Public auth & embeddable widget routes */}
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/widget" element={<WidgetChatPage />} />
 
           {/* Authenticated routes */}
           <Route element={<ProtectedRoute />}>
@@ -82,16 +84,7 @@ export default function App() {
               <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
                 <Route path="/documents" element={<DocumentsPage />} />
                 <Route path="/members" element={<MembersPage />} />
-                <Route
-                  path="/analytics"
-                  element={
-                    <PlaceholderPage
-                      title="Helpdesk Analytics"
-                      phase="Phase 8"
-                      description="View AI resolution rate, handover rate, top questions, and unanswered topics."
-                    />
-                  }
-                />
+                <Route path="/analytics" element={<AnalyticsPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
               </Route>
             </Route>

@@ -93,3 +93,15 @@ This document records engineering choices made while building **SupportDesk AI**
 ### 16. Hidden AI Drafts (`is_draft: true`) Until Staff Action
 - **Choice**: Save AI-drafted staff replies in `messages` with `is_draft: true` and exclude `is_draft: true` from student conversation queries.
 - **Why**: Staff can generate a draft, edit it in the inbox, and explicitly publish it—students never see unreviewed drafts.
+
+---
+
+## Phase 8: Analytics, Redis Rate Limiting, Quotas & Widget
+
+### 17. Per-Workspace Origin Enforcement for the Embeddable Widget
+- **Choice**: Allow CORS on `/widget/*` at the Express middleware layer, then enforce `workspace.settings.allowed_origins` inside `resolveWidgetWorkspace()` after looking up the workspace by `public_key`.
+- **Why**: Different colleges embed the widget on different college domains, so one static global CORS list wouldn't scale—each workspace controls its own embed allowlist.
+
+### 18. Fixed-Window Redis Rate Limiting + Fail-Open Guard
+- **Choice**: Use Redis `INCR` + `EXPIRE` (`60s` window) returning `429` + `Retry-After` on auth, chat, and guest widget routes, while checking daily quotas in MongoDB `usage`.
+- **Why**: Keeps bursts bounded in Redis with O(1) latency and tracks daily token/message budgets persistently in MongoDB.
