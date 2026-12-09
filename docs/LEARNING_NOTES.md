@@ -147,3 +147,7 @@ Think of Express as an **assembly line** of middleware functions:
 - A college website adds one `<script src=".../widget.js" data-public-key="pk_...">` tag.
 - `widget.js` fetches theme settings from `GET /widget/config`, draws a floating button in the college's brand color, and opens an `<iframe>` to `/widget`.
 - `public_key` **never** grants staff access—guests can ask read-only RAG questions and must enter a name + email before creating a support ticket.
+
+### 4. Why LangChain Makes Switching Chat Models Easy (`createChatModel`)
+- Our RAG generator, tool-calling agent, ticket classifier (`withStructuredOutput`), and draft generator all talk to a single `createChatModel()` factory in `generator.js`.
+- Changing from Gemini (`ChatGoogleGenerativeAI`) to Groq (`ChatGroq` via `@langchain/groq`) only required swapping the model class inside `createChatModel()`—while keeping `GoogleGenerativeAIEmbeddings` for vector search because Groq only serves LLM inference and not embeddings.

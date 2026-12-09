@@ -19,6 +19,7 @@
   "dependencies": {
     "@langchain/core": "^0.3.36",
     "@langchain/google-genai": "^0.2.0",
+    "@langchain/groq": "^0.2.4",
     "@langchain/textsplitters": "^0.1.0",
     "bcryptjs": "^2.4.3",
     "bullmq": "^5.34.3",

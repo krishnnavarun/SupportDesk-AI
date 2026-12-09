@@ -1,9 +1,14 @@
+import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
+import { ChatGroq } from "@langchain/groq";
 import mongoose from "mongoose";
 import { describe, expect, it } from "vitest";
+import { env } from "../../src/config/env.js";
 import {
   buildRagMessages,
   computeConfidence,
+  createChatModel,
   parseCitations,
+  resolveLlmConfig,
   streamRagAnswer,
 } from "../../src/services/rag/generator.js";
 import {
@@ -108,5 +113,40 @@ describe("Phase 5 Unit: Vector Pre-Filter, Citations, Confidence & Grounding", (
     expect(tokens.join("")).toBe("The fee deadline is August 15 [1].");
     expect(result.citations).toHaveLength(1);
     expect(result.lowConfidence).toBe(false);
+  });
+
+  it("selects ChatGroq by default, guards against stale gemini model names, and supports gemini fallback", () => {
+    const origProvider = env.LLM_PROVIDER;
+    const origModel = env.LLM_MODEL;
+    const origGroqKey = env.GROQ_API_KEY;
+    const origGoogleKey = env.GOOGLE_API_KEY;
+
+    try {
+      env.LLM_PROVIDER = "groq";
+      env.LLM_MODEL = "gemini-3.5-flash-lite";
+      env.GROQ_API_KEY = "";
+
+      expect(resolveLlmConfig()).toEqual({
+        provider: "groq",
+        model: "openai/gpt-oss-120b",
+      });
+      expect(() => createChatModel()).toThrow("GROQ_API_KEY is not configured");
+
+      env.GROQ_API_KEY = "gsk_test_key";
+      env.LLM_MODEL = "openai/gpt-oss-20b";
+      const groqModel = createChatModel({ streaming: false });
+      expect(groqModel).toBeInstanceOf(ChatGroq);
+      expect(groqModel.model).toBe("openai/gpt-oss-20b");
+
+      env.LLM_PROVIDER = "gemini";
+      env.GOOGLE_API_KEY = "AIza_test_key";
+      const geminiModel = createChatModel({ streaming: false });
+      expect(geminiModel).toBeInstanceOf(ChatGoogleGenerativeAI);
+    } finally {
+      env.LLM_PROVIDER = origProvider;
+      env.LLM_MODEL = origModel;
+      env.GROQ_API_KEY = origGroqKey;
+      env.GOOGLE_API_KEY = origGoogleKey;
+    }
   });
 });

@@ -1,27 +1,69 @@
 /**
- * Grounded RAG prompt builder, LangChain.js Gemini streamer, citation parser, and confidence scorer.
+ * Grounded RAG prompt builder, LangChain.js chat model streamer (Groq default / Gemini fallback),
+ * citation parser, and confidence scorer.
  */
 
 import { AIMessage, HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
+import { ChatGroq } from "@langchain/groq";
 import { env } from "../../config/env.js";
 import { logger } from "../../config/logger.js";
+
+const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
+const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export function createChatModel({ streaming = true } = {}) {
-  if (!env.GOOGLE_API_KEY || env.GOOGLE_API_KEY === "your-google-api-key-here") {
-    throw new Error("GOOGLE_API_KEY is not configured in server/.env");
+export function resolveLlmConfig() {
+  const provider = env.LLM_PROVIDER || "groq";
+  let model = (env.LLM_MODEL || "").trim();
+
+  if (provider === "groq") {
+    if (!model || model.toLowerCase().startsWith("gemini")) {
+      if (model) {
+        logger.warn("Gemini LLM_MODEL configured while LLM_PROVIDER=groq; using default Groq model", {
+          configuredModel: model,
+          fallbackModel: DEFAULT_GROQ_MODEL,
+        });
+      }
+      model = DEFAULT_GROQ_MODEL;
+    }
+  } else if (!model || !model.toLowerCase().startsWith("gemini")) {
+    model = DEFAULT_GEMINI_MODEL;
   }
-  return new ChatGoogleGenerativeAI({
-    apiKey: env.GOOGLE_API_KEY,
-    model: env.LLM_MODEL,
+
+  return { provider, model };
+}
+
+export function createChatModel({ streaming = true } = {}) {
+  const { provider, model } = resolveLlmConfig();
+
+  if (provider === "gemini") {
+    if (!env.GOOGLE_API_KEY || env.GOOGLE_API_KEY === "your-google-api-key-here") {
+      throw new Error("GOOGLE_API_KEY is not configured in server/.env");
+    }
+    return new ChatGoogleGenerativeAI({
+      apiKey: env.GOOGLE_API_KEY,
+      model,
+      temperature: env.LLM_TEMPERATURE,
+      streaming,
+      // Disable LangChain's hidden 6-retry loop (which can hang 60s+ on 429 retryDelay);
+      // `streamRagAnswer` handles fast retries and friendly fallback explicitly.
+      maxRetries: 0,
+    });
+  }
+
+  if (!env.GROQ_API_KEY || env.GROQ_API_KEY === "your-groq-api-key-here") {
+    throw new Error("GROQ_API_KEY is not configured in server/.env");
+  }
+  return new ChatGroq({
+    apiKey: env.GROQ_API_KEY,
+    model,
     temperature: env.LLM_TEMPERATURE,
     streaming,
-    // Disable LangChain's hidden 6-retry loop (which can hang 60s+ on 429 retryDelay);
-    // `streamRagAnswer` handles fast retries and friendly fallback explicitly.
+    // Disable hidden exponential retry loops so fallback stays responsive.
     maxRetries: 0,
   });
 }
@@ -192,8 +234,12 @@ export async function streamRagAnswer({
       logger.warn("RAG LLM stream attempt failed", { attempt, error: err.message });
       const msg = String(err?.message || "");
       const isNonRetryable =
+        err?.status === 400 ||
         err?.status === 401 ||
         err?.status === 404 ||
+        msg.includes("not configured in server/.env") ||
+        msg.includes("invalid_api_key") ||
+        msg.includes("model_not_found") ||
         msg.includes("exceeded your current quota");
 
       if (!isNonRetryable && attempt < maxAttempts && !fullText) {

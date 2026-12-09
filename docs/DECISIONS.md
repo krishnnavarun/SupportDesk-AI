@@ -105,3 +105,7 @@ This document records engineering choices made while building **SupportDesk AI**
 ### 18. Fixed-Window Redis Rate Limiting + Fail-Open Guard
 - **Choice**: Use Redis `INCR` + `EXPIRE` (`60s` window) returning `429` + `Retry-After` on auth, chat, and guest widget routes, while checking daily quotas in MongoDB `usage`.
 - **Why**: Keeps bursts bounded in Redis with O(1) latency and tracks daily token/message budgets persistently in MongoDB.
+
+### 19. Hybrid AI Provider Split via LangChain.js (`ChatGroq` LLM + `GoogleGenerativeAIEmbeddings`)
+- **Choice**: Default all chat, tool-calling agent turns, structured ticket classification, and AI draft replies to **Groq** (`@langchain/groq` -> `ChatGroq`, `openai/gpt-oss-120b`, configurable via `LLM_PROVIDER=groq|gemini`), while keeping **Gemini** (`GoogleGenerativeAIEmbeddings`) for document/query embeddings.
+- **Why**: Groq delivers fast inference and avoids Gemini chat rate/quota bottlenecks cleanly through LangChain's `BaseChatModel` interface, while Groq does not offer a text embeddings API and our MongoDB Atlas Vector Search index (`chunks_vector_index`) is already built for 3072-dimension embeddings.

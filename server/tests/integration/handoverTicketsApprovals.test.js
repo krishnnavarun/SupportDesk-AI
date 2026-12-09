@@ -47,11 +47,14 @@ vi.mock("../../src/services/rag/retriever.js", () => ({
 
 vi.mock("../../src/config/env.js", async () => {
   const actual = await vi.importActual("../../src/config/env.js");
-  return { ...actual, env: { ...actual.env, GOOGLE_API_KEY: "test-key" } };
+  return {
+    ...actual,
+    env: { ...actual.env, LLM_PROVIDER: "groq", GROQ_API_KEY: "test-key" },
+  };
 });
 
-vi.mock("@langchain/google-genai", () => ({
-  ChatGoogleGenerativeAI: vi.fn().mockImplementation(() => ({
+vi.mock("@langchain/groq", () => ({
+  ChatGroq: vi.fn().mockImplementation(() => ({
     invoke: async () => ({ content: "Draft staff reply: we are reviewing your request." }),
   })),
 }));

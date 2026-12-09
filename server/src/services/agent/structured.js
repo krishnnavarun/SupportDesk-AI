@@ -38,7 +38,9 @@ Description: ${description}`;
   let structuredModel;
   try {
     const baseModel = chatModel || createChatModel({ streaming: false });
-    structuredModel = baseModel.withStructuredOutput(ticketClassificationSchema);
+    structuredModel = baseModel.withStructuredOutput(ticketClassificationSchema, {
+      name: "classify_ticket",
+    });
   } catch (err) {
     logger.warn("Structured classifier unavailable; using safe defaults", {
       error: err.message,

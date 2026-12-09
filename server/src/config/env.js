@@ -40,9 +40,11 @@ const envSchema = z.object({
   ACCESS_TOKEN_MINUTES: z.coerce.number().int().min(1).default(15),
   REFRESH_TOKEN_DAYS: z.coerce.number().int().min(1).default(7),
 
-  // --- AI / Gemini & RAG ---
+  // --- AI / LLM (Groq default, Gemini optional) & RAG Embeddings ---
+  LLM_PROVIDER: z.enum(["groq", "gemini"]).default("groq"),
+  GROQ_API_KEY: z.string().default(""),
   GOOGLE_API_KEY: z.string().default(""),
-  LLM_MODEL: z.string().default("gemini-3.5-flash-lite"),
+  LLM_MODEL: z.string().default("openai/gpt-oss-120b"),
   EMBEDDING_MODEL: z.string().default("gemini-embedding-2"),
   EMBEDDING_DIMENSIONS: z.coerce.number().int().min(1).default(3072),
   LLM_TEMPERATURE: z.coerce.number().min(0).max(2).default(0.2),
